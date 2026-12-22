@@ -55,3 +55,6 @@ target_compile_options(pl_link_warnings INTERFACE
 include(cmake/targets.cmake)
 
 add_subdirectory(core)
+if(PL_LINK_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
+    add_subdirectory(tests)
+endif()
