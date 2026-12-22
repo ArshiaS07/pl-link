@@ -53,3 +53,5 @@ target_compile_options(pl_link_warnings INTERFACE
     $<$<BOOL:${PL_LINK_WARNINGS_AS_ERRORS}>:-Werror>)
 
 include(cmake/targets.cmake)
+
+add_subdirectory(core)
