@@ -1,0 +1,185 @@
+# Received streams and the expected results, version 1 of the format (docs/format.md).
+#
+#   stream <name> <maximum payload>    a new receiver
+#   in <bytes>                         input, hexadecimal; followed by its results in order:
+#   frame <id> <seq> <lost> <contiguous> <payload>
+#   error malformed | overflow | crc
+#   resync                             the receiver discards the input up to the next delimiter
+#   reset_seq                          the receiver forgets the last sequence number
+#   stats <frames> <malformed> <overflows> <crc errors> <lost> <restarts>
+#
+# Numbers are decimal, contiguous is 0 or 1, payload is hexadecimal or "-" if empty.
+
+stream in_sequence 4
+in 0002010106aa8ff2fbaf00
+frame 1 0 0 0 aa
+in 030201053d3cdee500
+frame 2 1 0 1 -
+in 00000303020101010105e8644ce100
+frame 3 2 0 1 00000000
+stats 3 0 0 0 0 0
+
+stream two_frames_in_one_input 4
+in 02010106aa8ff2fbaf0003010106bb4ab889c400
+frame 1 0 0 0 aa
+frame 1 1 0 1 bb
+stats 2 0 0 0 0 0
+
+stream lost_frames 4
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 03010305e6e0aed500
+frame 1 3 2 0 -
+in 030104052176ef9a00
+frame 1 4 0 1 -
+stats 3 0 0 0 2 0
+
+stream seq_wraps 4
+in 0801feff9b90be5900
+frame 1 65534 0 0 -
+in 0801ffffdaa1a54000
+frame 1 65535 0 1 -
+in 0201010525b383fe00
+frame 1 0 0 1 -
+stats 3 0 0 0 0 0
+
+stream lost_frames_at_wrap 4
+in 0801ffffdaa1a54000
+frame 1 65535 0 0 -
+in 03010205a7d1b5cc00
+frame 1 2 2 0 -
+stats 2 0 0 0 2 0
+
+stream largest_loss_and_smallest_step_back 4
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 0201068005303b1300
+frame 1 32768 32767 0 -
+in 03010105648298e700
+frame 1 1 0 0 -
+stats 3 0 0 0 32767 1
+
+stream restart 4
+in 03016405861d12ff00
+frame 1 100 0 0 -
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 03010105648298e700
+frame 1 1 0 1 -
+stats 3 0 0 0 0 1
+
+stream repeated_frame 4
+in 030105056047f48300
+frame 1 5 0 0 -
+in 030105056047f48300
+frame 1 5 0 0 -
+in 03010605a314d9a800
+frame 1 6 0 1 -
+stats 3 0 0 0 0 1
+
+stream joined_within_a_frame 4
+in 06aa0ae4b4aa0003010806aa37a3e8a100
+frame 1 8 0 0 aa
+stats 1 0 0 0 0 0
+
+stream joined_within_a_long_frame 4
+in 400102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2021222324252627280003010806aa37a3e8a100
+frame 1 8 0 0 aa
+stats 1 0 0 0 0 0
+
+stream damaged_first_frame 4
+in 0301090754665bfc57e5000301090754665bfc57e500
+error crc
+stats 0 0 0 1 0 0
+
+stream damaged_payload 4
+in 030108052d395a3600
+frame 1 8 0 0 -
+in 0301090754665bfc57e500
+error crc
+in 03010a05af5b6c0400
+frame 1 10 1 0 -
+stats 2 0 0 1 1 0
+
+stream missing_byte 4
+in 030108052d395a3600
+frame 1 8 0 0 -
+in 03010907665bfc57e500
+error malformed
+in 03010a05af5b6c0400
+frame 1 10 1 0 -
+stats 2 1 0 0 1 0
+
+stream missing_delimiter 4
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 03010105648298e703010205a7d1b5cc00
+error overflow
+in 03010305e6e0aed500
+frame 1 3 2 0 -
+stats 2 0 1 0 2 0
+
+stream missing_delimiter_large_buffer 40
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 03010105648298e703010205a7d1b5cc00
+error crc
+in 03010305e6e0aed500
+frame 1 3 2 0 -
+stats 2 0 0 1 2 0
+
+stream too_short 4
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 0100
+error crc
+in 0701020304050600
+error crc
+in 010101010100
+error crc
+in 03010105648298e700
+frame 1 1 0 1 -
+stats 2 0 0 3 0 0
+
+stream maximum_payload 4
+in 02010109010203041bf063ac00
+frame 1 0 0 0 01020304
+in 0301010a0102030405aabad68e00
+error overflow
+in 03010209010203041051abe100
+frame 1 2 1 0 01020304
+stats 2 0 1 0 1 0
+
+stream no_delimiter 4
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+error overflow
+in ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+in 0003010105648298e700
+frame 1 1 0 1 -
+stats 2 0 1 0 0 0
+
+stream resync 4
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 03010907
+resync
+in 55665bfc57e50003010a05af5b6c0400
+frame 1 10 9 0 -
+stats 2 0 0 0 9 0
+
+stream reset_seq 4
+in 03016405861d12ff00
+frame 1 100 0 0 -
+reset_seq
+in 0201010525b383fe00
+frame 1 0 0 0 -
+in 03010105648298e700
+frame 1 1 0 1 -
+stats 3 0 0 0 0 0
+
+stream empty_last_block 247
+in ff0301010102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7c7af18bf0100
+frame 3 257 0 0 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7
+stats 1 0 0 0 0 0
