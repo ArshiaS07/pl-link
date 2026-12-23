@@ -43,7 +43,7 @@ static void check_frame(void)
     PL_CHECK_MEM_EQ(out, expected, frame_len);
     PL_CHECK_EQ(out[frame_len], UNTOUCHED);
 
-    pl_link_decoder_init(&dec, out, PL_LINK_DECODER_SIZE(len));
+    pl_link_decoder_init(&dec, out, PL_LINK_DECODER_BUFFER_SIZE(len));
     PL_CHECK_EQ(pl_link_decoder_write(&dec, expected, frame_len, &used, &frame), PL_LINK_OK);
     PL_CHECK_EQ(used, frame_len);
     PL_CHECK_EQ(frame.id, id);

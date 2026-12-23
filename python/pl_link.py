@@ -154,7 +154,7 @@ class Decoder:
         self._partial.clear()
         self._skip = True
 
-    def reset_seq(self) -> None:
+    def seq_reset(self) -> None:
         """Discards the last sequence number. The next valid frame is handled as the first one."""
         self._seq = None
 

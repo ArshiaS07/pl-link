@@ -15,8 +15,8 @@
 #define CRC_SIZE       4u
 #define OVERHEAD       (PAYLOAD_OFFSET + CRC_SIZE)
 
-static_assert(PL_LINK_DECODER_SIZE(0u) == OVERHEAD,
-              "PL_LINK_DECODER_SIZE does not match the format");
+static_assert(PL_LINK_DECODER_BUFFER_SIZE(0u) == OVERHEAD,
+              "PL_LINK_DECODER_BUFFER_SIZE does not match the format");
 
 /** Sequence numbers this far ahead of the expected one are behind it (RFC 1982). */
 #define SEQ_HALF 0x8000u
@@ -62,7 +62,7 @@ size_t pl_link_encoder_finish(pl_link_encoder_t *enc)
 
     uint8_t crc[CRC_SIZE];
 
-    pl_byteorder_put_u32le(crc, pl_crc_finalize(&pl_crc_32_iso_hdlc, enc->crc));
+    pl_byteorder_put_u32le(crc, pl_crc_finish(&pl_crc_32_iso_hdlc, enc->crc));
     pl_cobs_encoder_write(&enc->cobs, crc, sizeof crc);
 
     const size_t len = pl_cobs_encoder_finish(&enc->cobs);
@@ -113,7 +113,7 @@ static void seq_update(pl_link_decoder_t *dec, pl_link_frame_t *frame)
 }
 
 /** Checks a decoded frame of len bytes in the buffer. */
-static pl_link_result_t frame_check(pl_link_decoder_t *dec, size_t len, pl_link_frame_t *frame)
+static pl_link_status_t frame_check(pl_link_decoder_t *dec, size_t len, pl_link_frame_t *frame)
 {
     if (len < OVERHEAD) {
         return PL_LINK_ERR_CRC;
@@ -131,13 +131,13 @@ static pl_link_result_t frame_check(pl_link_decoder_t *dec, size_t len, pl_link_
     return PL_LINK_OK;
 }
 
-pl_link_result_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_link_frame_t *frame)
+pl_link_status_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_link_frame_t *frame)
 {
     assert(dec != NULL);
     assert(frame != NULL);
 
     const bool       synced = dec->synced;
-    pl_link_result_t result = PL_LINK_PENDING;
+    pl_link_status_t status = PL_LINK_PENDING;
 
     if (byte == PL_COBS_DELIMITER) {
         dec->synced = true;
@@ -146,17 +146,17 @@ pl_link_result_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_li
     case PL_COBS_PENDING:
         return PL_LINK_PENDING;
     case PL_COBS_OK:
-        result = frame_check(dec, pl_cobs_decoder_len(&dec->cobs), frame);
+        status = frame_check(dec, pl_cobs_decoder_len(&dec->cobs), frame);
         break;
     case PL_COBS_ERR_MALFORMED:
-        result = PL_LINK_ERR_MALFORMED;
+        status = PL_LINK_ERR_MALFORMED;
         break;
     case PL_COBS_ERR_OVERFLOW:
-        result = PL_LINK_ERR_OVERFLOW;
+        status = PL_LINK_ERR_OVERFLOW;
         break;
     }
 
-    if (result == PL_LINK_OK) {
+    if (status == PL_LINK_OK) {
         ++dec->stats.frames;
         return PL_LINK_OK;
     }
@@ -164,17 +164,17 @@ pl_link_result_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_li
         /* End of a frame whose start was not received. */
         return PL_LINK_PENDING;
     }
-    if (result == PL_LINK_ERR_CRC) {
+    if (status == PL_LINK_ERR_CRC) {
         ++dec->stats.crc_errors;
-    } else if (result == PL_LINK_ERR_MALFORMED) {
+    } else if (status == PL_LINK_ERR_MALFORMED) {
         ++dec->stats.malformed;
     } else {
         ++dec->stats.overflows;
     }
-    return result;
+    return status;
 }
 
-pl_link_result_t pl_link_decoder_write(pl_link_decoder_t *dec, const void *src, size_t len,
+pl_link_status_t pl_link_decoder_write(pl_link_decoder_t *dec, const void *src, size_t len,
                                        size_t *used, pl_link_frame_t *frame)
 {
     assert(dec != NULL);
@@ -183,15 +183,15 @@ pl_link_result_t pl_link_decoder_write(pl_link_decoder_t *dec, const void *src, 
     assert(frame != NULL);
 
     const uint8_t   *bytes = (const uint8_t *)src;
-    pl_link_result_t result = PL_LINK_PENDING;
+    pl_link_status_t status = PL_LINK_PENDING;
     size_t           i = 0u;
 
-    while (i < len && result == PL_LINK_PENDING) {
-        result = pl_link_decoder_put(dec, bytes[i], frame);
+    while (i < len && status == PL_LINK_PENDING) {
+        status = pl_link_decoder_put(dec, bytes[i], frame);
         ++i;
     }
     *used = i;
-    return result;
+    return status;
 }
 
 void pl_link_decoder_resync(pl_link_decoder_t *dec)
@@ -201,14 +201,14 @@ void pl_link_decoder_resync(pl_link_decoder_t *dec)
     pl_cobs_decoder_resync(&dec->cobs);
 }
 
-void pl_link_decoder_reset_seq(pl_link_decoder_t *dec)
+void pl_link_decoder_seq_reset(pl_link_decoder_t *dec)
 {
     assert(dec != NULL);
 
     dec->seq_ok = false;
 }
 
-void pl_link_decoder_get_stats(const pl_link_decoder_t *dec, pl_link_stats_t *stats)
+void pl_link_decoder_stats(const pl_link_decoder_t *dec, pl_link_stats_t *stats)
 {
     assert(dec != NULL);
     assert(stats != NULL);

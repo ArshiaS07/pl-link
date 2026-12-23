@@ -5,7 +5,7 @@
 #   frame <id> <seq> <lost> <contiguous> <payload>
 #   error malformed | overflow | crc
 #   resync                             the receiver discards the input up to the next delimiter
-#   reset_seq                          the receiver forgets the last sequence number
+#   seq_reset                          the receiver forgets the last sequence number
 #   stats <frames> <malformed> <overflows> <crc errors> <lost> <restarts>
 #
 # Numbers are decimal, contiguous is 0 or 1, payload is hexadecimal or "-" if empty.
@@ -169,10 +169,10 @@ in 55665bfc57e50003010a05af5b6c0400
 frame 1 10 9 0 -
 stats 2 0 0 0 9 0
 
-stream reset_seq 4
+stream seq_reset 4
 in 03016405861d12ff00
 frame 1 100 0 0 -
-reset_seq
+seq_reset
 in 0201010525b383fe00
 frame 1 0 0 0 -
 in 03010105648298e700

@@ -25,7 +25,7 @@ application     transport: serial port, USB, file, socket
 | `tests/` | Comparison of the two implementations |
 
 The application transfers the bytes. The library has no callbacks: functions
-take input, return a result and do not block. A decoder can therefore be used in
+take input, return a status and do not block. A decoder can therefore be used in
 an interrupt handler, a main loop, a thread or on recorded data.
 
 ## Sending
@@ -73,7 +73,7 @@ The decoder delivers every valid frame, also if its sequence number is not
 ahead of the previous one. After a restart of the sender, frames would otherwise
 be discarded. If the last sequence number was 32768 or greater, a restart
 appears as a loss. An application that recognizes the restart, for example by an
-uptime in a message, calls `pl_link_decoder_reset_seq()` or corrects its own
+uptime in a message, calls `pl_link_decoder_seq_reset()` or corrects its own
 total.
 
 ## Rationale

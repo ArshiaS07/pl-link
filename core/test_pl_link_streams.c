@@ -19,17 +19,17 @@ static const uint8_t text[] = {
 #include "streams.inc"
 };
 
-static uint8_t buf[PL_LINK_DECODER_SIZE(PAYLOAD_MAX)];
+static uint8_t buf[PL_LINK_DECODER_BUFFER_SIZE(PAYLOAD_MAX)];
 static uint8_t input[INPUT_MAX];
 static uint8_t payload[PAYLOAD_MAX];
 
-/* Compares a result with the next line of the text. */
-static void check_result(reader_t *r, pl_link_result_t result, const pl_link_frame_t *frame)
+/* Compares a status with the next line of the text. */
+static void check_result(reader_t *r, pl_link_status_t status, const pl_link_frame_t *frame)
 {
     PL_CHECK(next_line(r));
     if (accept_word(r, "frame")) {
-        PL_CHECK_EQ(result, PL_LINK_OK);
-        if (result == PL_LINK_OK) {
+        PL_CHECK_EQ(status, PL_LINK_OK);
+        if (status == PL_LINK_OK) {
             PL_CHECK_EQ(frame->id, next_number(r));
             PL_CHECK_EQ(frame->seq, next_number(r));
             PL_CHECK_EQ(frame->lost, next_number(r));
@@ -39,34 +39,34 @@ static void check_result(reader_t *r, pl_link_result_t result, const pl_link_fra
             PL_CHECK_MEM_EQ(frame->payload, payload, len);
         }
     } else if (accept_word(r, "error")) {
-        const pl_link_result_t expected = accept_word(r, "malformed")  ? PL_LINK_ERR_MALFORMED
+        const pl_link_status_t expected = accept_word(r, "malformed")  ? PL_LINK_ERR_MALFORMED
                                           : accept_word(r, "overflow") ? PL_LINK_ERR_OVERFLOW
                                                                        : PL_LINK_ERR_CRC;
-        PL_CHECK_EQ(result, expected);
+        PL_CHECK_EQ(status, expected);
     } else {
-        (void)fputs("result without a line in the text\n", stderr);
+        (void)fputs("status without a line in the text\n", stderr);
         PL_CHECK(false);
     }
     skip_line(r);
 }
 
-/* Decodes the input and compares every result. */
+/* Decodes the input and compares every status. */
 static void check_input(reader_t *r, pl_link_decoder_t *dec, size_t len, bool bytewise)
 {
     size_t pos = 0u;
 
     while (pos < len) {
         pl_link_frame_t  frame;
-        pl_link_result_t result = PL_LINK_PENDING;
+        pl_link_status_t status = PL_LINK_PENDING;
         size_t           used = 1u;
         if (bytewise) {
-            result = pl_link_decoder_put(dec, input[pos], &frame);
+            status = pl_link_decoder_put(dec, input[pos], &frame);
         } else {
-            result = pl_link_decoder_write(dec, input + pos, len - pos, &used, &frame);
+            status = pl_link_decoder_write(dec, input + pos, len - pos, &used, &frame);
         }
         pos += used;
-        if (result != PL_LINK_PENDING) {
-            check_result(r, result, &frame);
+        if (status != PL_LINK_PENDING) {
+            check_result(r, status, &frame);
         } else {
             PL_CHECK(bytewise || pos == len);
         }
@@ -77,7 +77,7 @@ static void check_stats(reader_t *r, const pl_link_decoder_t *dec)
 {
     pl_link_stats_t stats;
 
-    pl_link_decoder_get_stats(dec, &stats);
+    pl_link_decoder_stats(dec, &stats);
     PL_CHECK_EQ(stats.frames, next_number(r));
     PL_CHECK_EQ(stats.malformed, next_number(r));
     PL_CHECK_EQ(stats.overflows, next_number(r));
@@ -98,7 +98,7 @@ static size_t check_text(bool bytewise)
     while (next_line(&r) && pl_check_failures == 0) {
         if (accept_word(&r, "stream")) {
             name_len = next_word(&r, &name);
-            pl_link_decoder_init(&dec, buf, PL_LINK_DECODER_SIZE((size_t)next_number(&r)));
+            pl_link_decoder_init(&dec, buf, PL_LINK_DECODER_BUFFER_SIZE((size_t)next_number(&r)));
             ++streams;
         } else if (accept_word(&r, "in")) {
             const size_t len = next_bytes(&r, input, sizeof input);
@@ -106,12 +106,12 @@ static size_t check_text(bool bytewise)
             check_input(&r, &dec, len, bytewise);
         } else if (accept_word(&r, "resync")) {
             pl_link_decoder_resync(&dec);
-        } else if (accept_word(&r, "reset_seq")) {
-            pl_link_decoder_reset_seq(&dec);
+        } else if (accept_word(&r, "seq_reset")) {
+            pl_link_decoder_seq_reset(&dec);
         } else if (accept_word(&r, "stats")) {
             check_stats(&r, &dec);
         } else {
-            (void)fputs("line in the text without a result\n", stderr);
+            (void)fputs("line in the text without a status\n", stderr);
             PL_CHECK(false);
         }
     }

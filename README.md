@@ -55,23 +55,23 @@ bool send_message(uint8_t id, const void *payload, size_t len)
 Receiving:
 
 ```c
-static uint8_t           buffer[PL_LINK_DECODER_SIZE(PAYLOAD_MAX)];
+static uint8_t           buffer[PL_LINK_DECODER_BUFFER_SIZE(PAYLOAD_MAX)];
 static pl_link_decoder_t decoder; /* pl_link_decoder_init(&decoder, buffer, sizeof buffer) */
 
 void receive(const uint8_t *data, size_t len)
 {
-    pl_link_result_t result;
+    pl_link_status_t status;
     pl_link_frame_t  frame;
     size_t           used;
 
     do {
-        result = pl_link_decoder_write(&decoder, data, len, &used, &frame);
+        status = pl_link_decoder_write(&decoder, data, len, &used, &frame);
         data += used;
         len -= used;
-        if (result == PL_LINK_OK) {
+        if (status == PL_LINK_OK) {
             process(frame.id, frame.payload, frame.len);
         }
-    } while (result != PL_LINK_PENDING);
+    } while (status != PL_LINK_PENDING);
 }
 ```
 

@@ -64,7 +64,7 @@ static bool check_received(size_t len)
     const int         failures = pl_check_failures;
     pl_link_decoder_t dec;
     pl_link_stats_t   stats;
-    uint8_t           buf[PL_LINK_DECODER_SIZE(2u * PAYLOAD_SIZE)];
+    uint8_t           buf[PL_LINK_DECODER_BUFFER_SIZE(2u * PAYLOAD_SIZE)];
     size_t            pos = 0u;
     size_t            errors = 0u;
     size_t            last = 0u;
@@ -73,10 +73,10 @@ static bool check_received(size_t len)
     while (pos < len) {
         pl_link_frame_t        frame;
         size_t                 used = 0u;
-        const pl_link_result_t result =
+        const pl_link_status_t status =
             pl_link_decoder_write(&dec, received + pos, len - pos, &used, &frame);
         pos += used;
-        if (result == PL_LINK_OK) {
+        if (status == PL_LINK_OK) {
             PL_CHECK(frame.seq < FRAMES);
             PL_CHECK_EQ(frame.id, frame.seq);
             PL_CHECK_EQ(frame.len, PAYLOAD_SIZE);
@@ -84,11 +84,11 @@ static bool check_received(size_t len)
                 PL_CHECK_MEM_EQ(frame.payload, payloads[frame.seq], PAYLOAD_SIZE);
             }
             last = frame.seq;
-        } else if (result != PL_LINK_PENDING) {
+        } else if (status != PL_LINK_PENDING) {
             ++errors;
         }
     }
-    pl_link_decoder_get_stats(&dec, &stats);
+    pl_link_decoder_stats(&dec, &stats);
     PL_CHECK_EQ(last, FRAMES - 1u);
     PL_CHECK_EQ(stats.frames + stats.lost, FRAMES);
     PL_CHECK_EQ(stats.restarts, 0u);

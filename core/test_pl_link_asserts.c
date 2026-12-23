@@ -15,7 +15,7 @@ int main(int argc, char **argv)
     const char       *c = argc > 1 ? argv[1] : "";
     const uint8_t     in[1] = {0x01u};
     uint8_t           out[PL_LINK_FRAME_SIZE(1u)];
-    uint8_t           buf[PL_LINK_DECODER_SIZE(1u)];
+    uint8_t           buf[PL_LINK_DECODER_BUFFER_SIZE(1u)];
     size_t            used = 0u;
     pl_link_encoder_t enc;
     pl_link_decoder_t dec;
@@ -65,12 +65,12 @@ int main(int argc, char **argv)
         (void)pl_link_decoder_write(&dec, in, 0u, &used, NULL);
     } else if (strcmp(c, "decoder_resync_null_dec") == 0) {
         pl_link_decoder_resync(NULL);
-    } else if (strcmp(c, "decoder_reset_seq_null_dec") == 0) {
-        pl_link_decoder_reset_seq(NULL);
-    } else if (strcmp(c, "decoder_get_stats_null_dec") == 0) {
-        pl_link_decoder_get_stats(NULL, &stats);
-    } else if (strcmp(c, "decoder_get_stats_null_stats") == 0) {
-        pl_link_decoder_get_stats(&dec, NULL);
+    } else if (strcmp(c, "decoder_seq_reset_null_dec") == 0) {
+        pl_link_decoder_seq_reset(NULL);
+    } else if (strcmp(c, "decoder_stats_null_dec") == 0) {
+        pl_link_decoder_stats(NULL, &stats);
+    } else if (strcmp(c, "decoder_stats_null_stats") == 0) {
+        pl_link_decoder_stats(&dec, NULL);
     }
     (void)puts("no assertion fired");
     return 1;

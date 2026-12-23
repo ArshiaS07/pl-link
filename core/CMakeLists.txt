@@ -22,6 +22,6 @@ if(PL_LINK_BUILD_TESTS)
               encoder_write_null_src encoder_finish_null_enc decoder_init_null_dec
               decoder_init_null_buf decoder_init_size_6 decoder_put_null_dec decoder_put_null_frame
               decoder_write_null_dec decoder_write_null_src decoder_write_null_used
-              decoder_write_null_frame decoder_resync_null_dec decoder_reset_seq_null_dec
-              decoder_get_stats_null_dec decoder_get_stats_null_stats)
+              decoder_write_null_frame decoder_resync_null_dec decoder_seq_reset_null_dec
+              decoder_stats_null_dec decoder_stats_null_stats)
 endif()

@@ -62,8 +62,8 @@ class Vectors(unittest.TestCase):
                     self.assertEqual(results.pop(0), Error(args[0]))
                 elif word == "resync":
                     decoder.resync()
-                elif word == "reset_seq":
-                    decoder.reset_seq()
+                elif word == "seq_reset":
+                    decoder.seq_reset()
                 elif word == "stats":
                     self.assertEqual(results, [])
                     self.assertEqual(dataclasses.astuple(decoder.stats), tuple(map(int, args)))
@@ -93,7 +93,7 @@ class Arguments(unittest.TestCase):
         for i in range(65537):
             frame = encoder.encode(1, bytearray(b"ab"))
             if i in (0, 65535, 65536):
-                decoder.reset_seq()
+                decoder.seq_reset()
                 self.assertEqual(decoder.feed(DELIMITER + frame), [Frame(1, i % 65536, b"ab")])
 
 

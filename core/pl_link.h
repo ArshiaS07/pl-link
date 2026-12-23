@@ -35,14 +35,14 @@ extern "C" {
  *
  * @param payload  Size of the payload in bytes.
  */
-#define PL_LINK_FRAME_SIZE(payload) (PL_COBS_ENCODED_MAX((payload) + 7u) + 1u)
+#define PL_LINK_FRAME_SIZE(payload) (PL_COBS_ENCODED_SIZE((payload) + 7u) + 1u)
 
 /**
  * @brief Size of the buffer of a decoder. Constant expression if the argument is one.
  *
  * @param payload  Maximum size of a payload in bytes.
  */
-#define PL_LINK_DECODER_SIZE(payload) ((payload) + 7u)
+#define PL_LINK_DECODER_BUFFER_SIZE(payload) ((payload) + 7u)
 
 /** @name Sending */
 /** @{ */
@@ -117,14 +117,14 @@ size_t pl_link_encoder_finish(pl_link_encoder_t *enc);
 /** @name Receiving */
 /** @{ */
 
-/** @brief Result of a decoder function. Errors are negative. */
+/** @brief Status codes of the decoder functions. Errors are negative. */
 typedef enum {
     PL_LINK_OK = 0,             /**< Valid frame. */
     PL_LINK_PENDING = 1,        /**< All input used, no frame completed. */
     PL_LINK_ERR_MALFORMED = -1, /**< Frame discarded: not a valid COBS encoding. */
     PL_LINK_ERR_OVERFLOW = -2,  /**< Frame discarded: larger than the buffer. */
     PL_LINK_ERR_CRC = -3,       /**< Frame discarded: CRC mismatch, or too short. */
-} pl_link_result_t;
+} pl_link_status_t;
 
 /** @brief Received frame. */
 typedef struct {
@@ -168,39 +168,39 @@ typedef struct {
  *
  * @param dec   Decoder instance.
  * @param buf   Buffer for one frame.
- * @param size  Size of the buffer in bytes, PL_LINK_DECODER_SIZE() of the maximum payload. At least
- *              PL_LINK_DECODER_SIZE(0).
+ * @param size  Size of the buffer in bytes, PL_LINK_DECODER_BUFFER_SIZE() of the maximum payload.
+ *              At least PL_LINK_DECODER_BUFFER_SIZE(0).
  */
 void pl_link_decoder_init(pl_link_decoder_t *dec, void *buf, size_t size);
 
 /**
  * @brief Decodes a received byte.
  *
- * Every frame leads to one result other than PL_LINK_PENDING. After an error, decoding continues
+ * Every frame leads to one status other than PL_LINK_PENDING. After an error, decoding continues
  * with the frame that follows the next delimiter.
  *
  * @param dec    Decoder instance.
  * @param byte   Received byte.
  * @param frame  Set for PL_LINK_OK, otherwise not modified. The payload is valid until the next
  *               byte is decoded.
- * @return Result, see @ref pl_link_result_t.
+ * @return Status, see @ref pl_link_status_t.
  */
-pl_link_result_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_link_frame_t *frame);
+pl_link_status_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_link_frame_t *frame);
 
 /**
- * @brief Decodes received data, up to the first result other than PL_LINK_PENDING.
+ * @brief Decodes received data, up to the first status other than PL_LINK_PENDING.
  *
  * The call is repeated with the remaining input until it returns PL_LINK_PENDING:
  *
  * @code
  * do {
- *     result = pl_link_decoder_write(&dec, src, len, &used, &frame);
+ *     status = pl_link_decoder_write(&dec, src, len, &used, &frame);
  *     src += used;
  *     len -= used;
- *     if (result == PL_LINK_OK) {
+ *     if (status == PL_LINK_OK) {
  *         process(&frame);
  *     }
- * } while (result != PL_LINK_PENDING);
+ * } while (status != PL_LINK_PENDING);
  * @endcode
  *
  * @param dec    Decoder instance.
@@ -208,9 +208,9 @@ pl_link_result_t pl_link_decoder_put(pl_link_decoder_t *dec, uint8_t byte, pl_li
  * @param len    Size of the data in bytes.
  * @param used   Number of bytes decoded.
  * @param frame  See pl_link_decoder_put().
- * @return Result, see @ref pl_link_result_t. PL_LINK_PENDING if the data was used completely.
+ * @return Status, see @ref pl_link_status_t. PL_LINK_PENDING if the data was used completely.
  */
-pl_link_result_t pl_link_decoder_write(pl_link_decoder_t *dec, const void *src, size_t len,
+pl_link_status_t pl_link_decoder_write(pl_link_decoder_t *dec, const void *src, size_t len,
                                        size_t *used, pl_link_frame_t *frame);
 
 /**
@@ -230,7 +230,7 @@ void pl_link_decoder_resync(pl_link_decoder_t *dec);
  *
  * @param dec  Decoder instance.
  */
-void pl_link_decoder_reset_seq(pl_link_decoder_t *dec);
+void pl_link_decoder_seq_reset(pl_link_decoder_t *dec);
 
 /**
  * @brief Returns the statistics.
@@ -238,7 +238,7 @@ void pl_link_decoder_reset_seq(pl_link_decoder_t *dec);
  * @param dec    Decoder instance.
  * @param stats  Statistics.
  */
-void pl_link_decoder_get_stats(const pl_link_decoder_t *dec, pl_link_stats_t *stats);
+void pl_link_decoder_stats(const pl_link_decoder_t *dec, pl_link_stats_t *stats);
 
 /** @} */
 

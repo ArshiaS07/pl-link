@@ -50,9 +50,9 @@ static int encode(void)
     return EXIT_SUCCESS;
 }
 
-static void print_result(pl_link_result_t result, const pl_link_frame_t *frame)
+static void print_result(pl_link_status_t status, const pl_link_frame_t *frame)
 {
-    switch (result) {
+    switch (status) {
     case PL_LINK_OK:
         (void)printf("frame %u %u %u %d ", (unsigned)frame->id, (unsigned)frame->seq,
                      (unsigned)frame->lost, frame->contiguous ? 1 : 0);
@@ -74,7 +74,7 @@ static void print_result(pl_link_result_t result, const pl_link_frame_t *frame)
 
 static int decode(size_t payload_max, size_t piece)
 {
-    static uint8_t    buf[PL_LINK_DECODER_SIZE(PAYLOAD_MAX)];
+    static uint8_t    buf[PL_LINK_DECODER_BUFFER_SIZE(PAYLOAD_MAX)];
     static uint8_t    input[4096];
     pl_link_decoder_t dec;
     pl_link_stats_t   stats;
@@ -83,19 +83,19 @@ static int decode(size_t payload_max, size_t piece)
     if (payload_max > PAYLOAD_MAX || piece == 0u || piece > sizeof input) {
         return EXIT_FAILURE;
     }
-    pl_link_decoder_init(&dec, buf, PL_LINK_DECODER_SIZE(payload_max));
+    pl_link_decoder_init(&dec, buf, PL_LINK_DECODER_BUFFER_SIZE(payload_max));
     while ((len = fread(input, 1u, piece, stdin)) > 0u) {
         size_t           pos = 0u;
-        pl_link_result_t result = PL_LINK_PENDING;
+        pl_link_status_t status = PL_LINK_PENDING;
         do {
             pl_link_frame_t frame;
             size_t          used = 0u;
-            result = pl_link_decoder_write(&dec, input + pos, len - pos, &used, &frame);
+            status = pl_link_decoder_write(&dec, input + pos, len - pos, &used, &frame);
             pos += used;
-            print_result(result, &frame);
-        } while (result != PL_LINK_PENDING);
+            print_result(status, &frame);
+        } while (status != PL_LINK_PENDING);
     }
-    pl_link_decoder_get_stats(&dec, &stats);
+    pl_link_decoder_stats(&dec, &stats);
     (void)printf("stats %lu %lu %lu %lu %lu %lu\n", (unsigned long)stats.frames,
                  (unsigned long)stats.malformed, (unsigned long)stats.overflows,
                  (unsigned long)stats.crc_errors, (unsigned long)stats.lost,

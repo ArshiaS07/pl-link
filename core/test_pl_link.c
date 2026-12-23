@@ -17,7 +17,7 @@
 static_assert(PL_LINK_FRAME_SIZE(0u) == 9u, "empty payload");
 static_assert(PL_LINK_FRAME_SIZE(247u) == 256u, "one COBS block");
 static_assert(PL_LINK_FRAME_SIZE(248u) == 258u, "two COBS blocks");
-static_assert(PL_LINK_DECODER_SIZE(0u) == 7u, "empty payload");
+static_assert(PL_LINK_DECODER_BUFFER_SIZE(0u) == 7u, "empty payload");
 
 static const uint8_t data[5] = {0x11u, 0x00u, 0x22u, 0x33u, 0x00u};
 #define DATA_FRAME PL_LINK_FRAME_SIZE(sizeof data)
@@ -65,7 +65,7 @@ static void test_lost_at_sender(void)
     pl_link_encoder_t enc;
     pl_link_decoder_t dec;
     uint8_t           out[DATA_FRAME];
-    uint8_t           buf[PL_LINK_DECODER_SIZE(sizeof data)];
+    uint8_t           buf[PL_LINK_DECODER_BUFFER_SIZE(sizeof data)];
 
     pl_link_encoder_init(&enc);
     pl_link_decoder_init(&dec, buf, sizeof buf);
@@ -95,7 +95,7 @@ static void test_decoder_limits(void)
     pl_link_encoder_t enc;
     pl_link_decoder_t dec;
     uint8_t           out[DATA_FRAME];
-    uint8_t           buf[PL_LINK_DECODER_SIZE(sizeof data)];
+    uint8_t           buf[PL_LINK_DECODER_BUFFER_SIZE(sizeof data)];
     pl_link_frame_t   frame = {.id = UNTOUCHED};
     size_t            used = UNTOUCHED;
 
@@ -121,7 +121,7 @@ static void test_init_again(void)
     pl_link_stats_t   stats;
     pl_link_frame_t   frame;
     uint8_t           out[DATA_FRAME];
-    uint8_t           buf[PL_LINK_DECODER_SIZE(sizeof data)];
+    uint8_t           buf[PL_LINK_DECODER_BUFFER_SIZE(sizeof data)];
     size_t            used = 0u;
 
     pl_link_encoder_init(&enc);
@@ -139,7 +139,7 @@ static void test_init_again(void)
     frame = receive(&dec, out, sizeof out);
     PL_CHECK_EQ(frame.seq, 0u);
     PL_CHECK(!frame.contiguous);
-    pl_link_decoder_get_stats(&dec, &stats);
+    pl_link_decoder_stats(&dec, &stats);
     PL_CHECK_EQ(stats.frames, 1u);
     PL_CHECK_EQ(stats.restarts, 0u);
     PL_CHECK_EQ(stats.crc_errors + stats.malformed + stats.overflows + stats.lost, 0u);
